@@ -1,35 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- スライダーを3本並べたアイコン。つまみの位置で倍率の違いを表す。 -->
+<!-- モニターと回転矢印でリフレッシュレートを表すアイコン。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 1本目: つまみは左寄り -->
+    <!-- モニター外枠 -->
     <path
-        android:pathData="M28,38 L80,38"
+        android:pathData="M20,26 h68 v44 h-68 z"
+        android:fillColor="#FFFFFF"/>
+    <!-- 画面 -->
+    <path
+        android:pathData="M26,32 h56 v32 h-56 z"
+        android:fillColor="#00897B"/>
+    <!-- 回転矢印 -->
+    <path
+        android:pathData="M54,38 a10,10 0 1,1 -7,17"
         android:strokeWidth="5"
         android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round" />
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"/>
     <path
-        android:pathData="M40,38 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0"
-        android:fillColor="#FFFFFF" />
-    <!-- 2本目: つまみは中央 -->
+        android:pathData="M40,48 l7,8 l8,-3 z"
+        android:fillColor="#FFFFFF"/>
+    <!-- スタンド -->
     <path
-        android:pathData="M28,54 L80,54"
-        android:strokeWidth="5"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M54,54 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0"
-        android:fillColor="#FFFFFF" />
-    <!-- 3本目: つまみは右寄り -->
-    <path
-        android:pathData="M28,70 L80,70"
-        android:strokeWidth="5"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M68,70 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0"
-        android:fillColor="#FFFFFF" />
+        android:pathData="M49,70 h10 v10 h-10 z M36,80 h36 v6 h-36 z"
+        android:fillColor="#FFFFFF"/>
 </vector>
