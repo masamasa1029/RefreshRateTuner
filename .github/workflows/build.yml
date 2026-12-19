@@ -1,0 +1,108 @@
+# GitHub Actions で RefreshRateTuner をビルドするワークフロー。
+#
+# 起動方法: GitHub のリポジトリページで Actions タブ →
+# 「Build」→「Run workflow」ボタン。push では自動実行しない。
+#
+# 成果物: GitHub Releases に APK が添付される。バージョンは
+# build-manual.sh の version_name から取る。
+# 同じバージョンで再実行した場合は既存リリースへ上書きする。
+# 署名鍵は Secrets (SIGNING_KEYSTORE_BASE64 等) から復元する。
+
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: "変更点 (空欄なら前回タグ以降のコミット件名から自動生成)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ソースを取得
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: JDK 17 をセットアップ
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # 署名鍵を Secrets から復元する。
+      - name: 署名鍵を復元
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/signing.jks"
+          printf '%s\n%s\n' "$SIGNING_KEYSTORE_PASSWORD" "$SIGNING_KEYSTORE_PASSWORD" \
+            > "$RUNNER_TEMP/keystore-password.txt"
+
+      # ubuntu-latest には Android SDK が入っている。
+      # build-manual.sh は $ANDROID_HOME 配下の build-tools 35.0.0 と
+      # platforms/android-35 を使う。
+      - name: Android SDK コンポーネントを用意
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "build-tools;35.0.0" "platforms;android-35" > /dev/null
+
+      - name: APKをビルド
+        env:
+          SIGNING_KEYSTORE: ${{ runner.temp }}/signing.jks
+          SIGNING_KEYSTORE_PASSWORD_FILE: ${{ runner.temp }}/keystore-password.txt
+        run: ./build-manual.sh
+
+      - name: 配布ファイルを用意
+        id: package
+        run: |
+          version_name=$(grep -oP 'version_name="\K[^"]+' build-manual.sh)
+          apk_name="RefreshRateTuner_v${version_name}.apk"
+          echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$apk_name" >> "$GITHUB_OUTPUT"
+
+      - name: GitHub Releases に添付
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.package.outputs.version_name }}
+          APK_NAME: ${{ steps.package.outputs.apk_name }}
+          RELEASE_NOTES_INPUT: ${{ inputs.release_notes }}
+        run: |
+          tag_name="v${VERSION_NAME}"
+          if [ -n "$(printf '%s' "$RELEASE_NOTES_INPUT" | tr -d '[:space:]')" ]; then
+            changes="$RELEASE_NOTES_INPUT"
+          else
+            previous_tag=$(git tag --list 'v*' --sort=-v:refname | grep -vx "$tag_name" | head -n 1 || true)
+            if [ -n "$previous_tag" ]; then
+              range="$previous_tag..HEAD"
+            else
+              range="HEAD"
+            fi
+            changes=$(git log --reverse --pretty=format:'- %s' "$range")
+            if [ -z "$changes" ]; then
+              changes="- 変更なし (再ビルド)"
+            fi
+          fi
+          {
+            echo "画面リフレッシュレートを設定するアプリ（root必須） ${tag_name} です。"
+            echo
+            echo "## 変更点"
+            echo
+            printf '%s\n' "$changes"
+          } > release-notes.md
+          if gh release view "$tag_name" > /dev/null 2>&1; then
+            gh release upload "$tag_name" "$APK_NAME" --clobber
+            gh release edit "$tag_name" --notes-file release-notes.md
+          else
+            gh release create "$tag_name" "$APK_NAME" \
+              --title "RefreshRateTuner ${tag_name}" \
+              --notes-file release-notes.md
+          fi
