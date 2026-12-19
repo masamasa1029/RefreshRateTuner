@@ -89,8 +89,22 @@ public class MainActivity extends Activity {
         fixed120Button.setOnClickListener(view -> setBothRates(120));
         rootLayout.addView(fixed120Button);
 
+        Button reloadButton = new Button(this);
+        reloadButton.setText("再読み込み");
+        reloadButton.setOnClickListener(view -> loadCurrentRates());
+        rootLayout.addView(reloadButton);
+
         setContentView(rootLayout);
         loadCurrentRates();
+    }
+
+    /** 画面へ戻るたびに現在値を読み直す。 */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (refreshSliders[0] != null) {
+            loadCurrentRates();
+        }
     }
 
     /** 現在の設定値を読み、スライダーとラベルへ反映する。 */
