@@ -79,19 +79,27 @@ public class MainActivity extends Activity {
             rootLayout.addView(refreshSliders[index]);
         }
 
+        LinearLayout.LayoutParams buttonSpacing = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        buttonSpacing.topMargin = paddingPixels / 2;
+
         Button fixed60Button = new Button(this);
         fixed60Button.setText("60Hz固定にする");
         fixed60Button.setOnClickListener(view -> setBothRates(60));
+        fixed60Button.setLayoutParams(buttonSpacing);
         rootLayout.addView(fixed60Button);
 
         Button fixed120Button = new Button(this);
         fixed120Button.setText("120Hz固定にする");
         fixed120Button.setOnClickListener(view -> setBothRates(120));
+        fixed120Button.setLayoutParams(buttonSpacing);
         rootLayout.addView(fixed120Button);
 
         Button reloadButton = new Button(this);
         reloadButton.setText("再読み込み");
         reloadButton.setOnClickListener(view -> loadCurrentRates());
+        reloadButton.setLayoutParams(buttonSpacing);
         rootLayout.addView(reloadButton);
 
         setContentView(rootLayout);
