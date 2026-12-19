@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
             }
         } catch (Exception exception) {
             Toast.makeText(this,
-                    "root許可が必要だよ。KowSUで許可してね",
+                    "root許可が必要だよ",
                     Toast.LENGTH_LONG).show();
         }
     }
