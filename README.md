@@ -1,20 +1,61 @@
-# RefreshRateTuner
+# RefreshRateTuner v1.0.4
 
 画面リフレッシュレートの上限 `peak_refresh_rate` と下限
-`min_refresh_rate` を、スライダーで設定する小さなアプリ。
-60Hz固定、120Hz固定のボタン付き。
+`min_refresh_rate` を、スライダーで設定する小さな Android アプリ。
+広告なし、ネットワーク通信なし。**root 必須**です。
 
-両キーともSystem設定として読まれるが、Settings.System APIでは
-Secureへ移されたキーとして弾かれるため、root経由でsettings
-コマンドから書く。初回にroot許可が必要。
+- パッケージ名: `jp.masamasa1029.refreshratetuner`
+- 言語: Java のみ (Kotlin 不使用)、依存ライブラリなし
+- minSdk 28 (Android 9)、targetSdk / compileSdk 35 (Android 15)
 
-## ビルド
+## 使い方
 
-依存ライブラリなしのJava単一画面アプリ。Gradleを使わず、
-Android SDKツールだけでAPKを作る `build-manual.sh` を使う。
+1. アプリを開くと、上限・下限それぞれのスライダー (0〜120Hz) が出ます。
+   スライダーを離した時点で設定が書き込まれます。
+2. 「60Hz固定にする」「120Hz固定にする」ボタンで、上限と下限を
+   同じ値にそろえることもできます。
+3. 初回は root 許可の確認が出ます。許可しないと設定を書き込めません。
+
+両キーとも System 設定として読まれますが、`Settings.System` API では
+Secure へ移されたキーとして弾かれるため、root 経由で `settings`
+コマンドから書いています。
+
+## インストール手順
+
+APK は [Releases](https://github.com/masamasa1029/RefreshRateTuner/releases)
+からダウンロードできます。固定の署名鍵で署名されているため、
+更新インストールできます。Play ストア経由ではないので、
+サイドロードで入れます。
+
+1. Releases から `RefreshRateTuner_v1.0.4.apk` をダウンロードして
+   端末にコピーする。
+2. 端末で APK を開いてインストールする。
+   初回は「不明なアプリのインストール」を許可する必要がある。
+
+## 注意事項
+
+- root が取れていない端末では使えません。
+- 設定キーの効き方は端末や ROM によって異なります。書き込めても
+  実際のリフレッシュレートに反映されない場合があります。
+- 上限を低く固定すると、スクロールの滑らかさと引き換えに
+  消費電力を抑えられます。逆に下限を上げると常時高リフレッシュレートに
+  なり、電池の減りが速くなります。
+- Releases の APK は作者の固定鍵で署名されています。Play ストア経由の
+  配布ではないため、インストール時に警告が出る場合があります。
+  自分でビルドして配布する場合は、自分の署名鍵を使ってください
+  (署名が違う APK は更新インストールできません)。
+
+## ビルド方法
+
+依存ライブラリなしの Java 単一画面アプリです。Gradle を使わず、
+Android SDK ツールだけで APK を作る `build-manual.sh` を使います。
 署名鍵は環境変数 `SIGNING_KEYSTORE` と
-`SIGNING_KEYSTORE_PASSWORD_FILE` で渡す。
+`SIGNING_KEYSTORE_PASSWORD_FILE` で渡します。
 
-GitHub Actionsでもビルドできる。Actionsタブ →「Build」→
-「Run workflow」で、署名済みAPKがReleasesへ添付される
-(署名鍵はリポジトリのSecretsから復元する)。
+GitHub Actions でもビルドできます。Actions タブ →「Build」→
+「Run workflow」で、署名済み APK が Releases へ添付されます
+(署名鍵はリポジトリの Secrets から復元します)。
+
+## ライセンス
+
+MIT License です。詳細は [LICENSE](LICENSE) を参照してください。
