@@ -1,13 +1,21 @@
 package jp.masamasa1029.refreshratetuner;
 
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
+import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import java.util.Locale;
+
+import rikka.shizuku.Shizuku;
 
 /**
  * 画面リフレッシュレートの上限と下限を設定するアプリ。
@@ -17,8 +25,9 @@ import android.widget.Toast;
  * - min_refresh_rate: リフレッシュレートの下限 (Hz)
  *
  * 両キーともSystem設定として読まれるが、Settings.System APIでは
- * Secureへ移されたキーとして弾かれるため、root経由でsettings
- * コマンドから書く。初回にroot許可が必要。
+ * Secureへ移されたキーとして弾かれるため、特権経由でsettings
+ * コマンドから書く。Shizukuの許可が出ていればShizukuを、
+ * 無ければrootを使う。
  */
 public class MainActivity extends Activity {
 
@@ -31,8 +40,12 @@ public class MainActivity extends Activity {
     /** スライダーの最大値 (Hz)。 */
     private static final int SLIDER_MAX = 120;
 
+    private static final int SHIZUKU_PERMISSION_REQUEST_CODE = 1;
+
     private final SeekBar[] refreshSliders = new SeekBar[REFRESH_SETTINGS.length];
     private final TextView[] refreshLabels = new TextView[REFRESH_SETTINGS.length];
+    private TextView privilegeStatusLabel;
+    private Button shizukuPermissionButton;
 
     /** 画面を作り、現在値をスライダーへ反映する。 */
     @Override
@@ -41,10 +54,24 @@ public class MainActivity extends Activity {
 
         LinearLayout rootLayout = new LinearLayout(this);
         rootLayout.setOrientation(LinearLayout.VERTICAL);
-        // Android 17のedge-to-edge表示で先頭項目が隠れないようにする。
-        rootLayout.setFitsSystemWindows(true);
         int paddingPixels = (int) (24 * getResources().getDisplayMetrics().density);
-        rootLayout.setPadding(paddingPixels, paddingPixels, paddingPixels, paddingPixels);
+        // Android 15以降は画面がバーの裏まで広がるため、
+        // バーの高さ分を余白へ足す。
+        rootLayout.setPadding(
+                paddingPixels, paddingPixels, paddingPixels, paddingPixels);
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            rootLayout.setOnApplyWindowInsetsListener((view, windowInsets) -> {
+                android.graphics.Insets systemBarInsets =
+                        windowInsets.getInsets(
+                                android.view.WindowInsets.Type.systemBars());
+                view.setPadding(
+                        paddingPixels + systemBarInsets.left,
+                        paddingPixels + systemBarInsets.top,
+                        paddingPixels + systemBarInsets.right,
+                        paddingPixels + systemBarInsets.bottom);
+                return windowInsets;
+            });
+        }
 
         TextView titleLabel = new TextView(this);
         titleLabel.setText("リフレッシュレート (Hz)");
@@ -73,7 +100,7 @@ public class MainActivity extends Activity {
 
                         @Override
                         public void onStopTrackingTouch(SeekBar seekBar) {
-                            applyRefreshRate(settingIndex);
+                            applyRefreshRates();
                         }
                     });
             rootLayout.addView(refreshSliders[index]);
@@ -102,8 +129,85 @@ public class MainActivity extends Activity {
         reloadButton.setLayoutParams(buttonSpacing);
         rootLayout.addView(reloadButton);
 
+        privilegeStatusLabel = new TextView(this);
+        privilegeStatusLabel.setTextSize(14);
+        privilegeStatusLabel.setLayoutParams(buttonSpacing);
+        rootLayout.addView(privilegeStatusLabel);
+
+        shizukuPermissionButton = new Button(this);
+        shizukuPermissionButton.setText("Shizukuの許可を求める");
+        shizukuPermissionButton.setOnClickListener(view ->
+                ShizukuWrite.requestPermission(
+                        SHIZUKU_PERMISSION_REQUEST_CODE));
+        shizukuPermissionButton.setLayoutParams(buttonSpacing);
+        shizukuPermissionButton.setVisibility(View.GONE);
+        rootLayout.addView(shizukuPermissionButton);
+
+        // Shizukuの許可結果と、起動・停止を画面へ反映する。
+        Shizuku.addRequestPermissionResultListener(
+                shizukuPermissionResultListener);
+        Shizuku.addBinderReceivedListenerSticky(
+                shizukuBinderReceivedListener);
+        Shizuku.addBinderDeadListener(shizukuBinderDeadListener);
+
         setContentView(rootLayout);
         loadCurrentRates();
+        updatePrivilegeStatus();
+    }
+
+    /** Shizukuの許可結果を受け取る。 */
+    private final Shizuku.OnRequestPermissionResultListener
+            shizukuPermissionResultListener = (requestCode, grantResult) -> {
+        if (requestCode != SHIZUKU_PERMISSION_REQUEST_CODE) {
+            return;
+        }
+        runOnUiThread(() -> {
+            updatePrivilegeStatus();
+            Toast.makeText(this,
+                    grantResult == PackageManager.PERMISSION_GRANTED
+                            ? "Shizukuの許可が出たよ"
+                            : "Shizukuの許可が出なかったよ",
+                    Toast.LENGTH_SHORT).show();
+        });
+    };
+
+    /** Shizukuが起動したら状態表示を更新する。 */
+    private final Shizuku.OnBinderReceivedListener
+            shizukuBinderReceivedListener =
+            () -> runOnUiThread(this::updatePrivilegeStatus);
+
+    /** Shizukuが止まったら状態表示を更新する。 */
+    private final Shizuku.OnBinderDeadListener shizukuBinderDeadListener =
+            () -> runOnUiThread(this::updatePrivilegeStatus);
+
+    /** 画面を閉じるときにShizukuのリスナーを外す。 */
+    @Override
+    protected void onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(
+                shizukuPermissionResultListener);
+        Shizuku.removeBinderReceivedListener(
+                shizukuBinderReceivedListener);
+        Shizuku.removeBinderDeadListener(shizukuBinderDeadListener);
+        super.onDestroy();
+    }
+
+    /** rootとShizukuのどちらで書き込むかを表示する。 */
+    private void updatePrivilegeStatus() {
+        if (privilegeStatusLabel == null) {
+            return;
+        }
+        if (ShizukuWrite.isGranted()) {
+            privilegeStatusLabel.setText("書き込み方法: Shizuku（許可済み）");
+            shizukuPermissionButton.setVisibility(View.GONE);
+        } else if (ShizukuWrite.isAvailable()) {
+            privilegeStatusLabel.setText(
+                    "書き込み方法: root（Shizukuは未許可）");
+            shizukuPermissionButton.setVisibility(View.VISIBLE);
+        } else {
+            privilegeStatusLabel.setText(
+                    "書き込み方法: root（Shizukuは起動していない）");
+            shizukuPermissionButton.setVisibility(View.GONE);
+        }
     }
 
     /** 画面へ戻るたびに現在値を読み直す。 */
@@ -112,6 +216,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (refreshSliders[0] != null) {
             loadCurrentRates();
+            updatePrivilegeStatus();
         }
     }
 
@@ -138,25 +243,54 @@ public class MainActivity extends Activity {
     private void setBothRates(int rateHz) {
         for (int index = 0; index < REFRESH_SETTINGS.length; index++) {
             refreshSliders[index].setProgress(rateHz);
-            applyRefreshRate(index);
         }
+        applyRefreshRates();
     }
 
-    /** スライダーの値をroot経由でSystem設定へ書き込む。 */
-    private void applyRefreshRate(int settingIndex) {
-        float rate = refreshSliders[settingIndex].getProgress();
-        try {
-            Process process = Runtime.getRuntime().exec(new String[]{
-                    "su", "-c",
-                    "settings put system " + REFRESH_SETTINGS[settingIndex][0]
-                            + " " + rate});
-            if (process.waitFor() != 0) {
-                throw new SecurityException("su settings failed");
+    /** スライダーの値を特権経由でSystem設定へ書き込む。 */
+    private void applyRefreshRates() {
+        float peakRate = refreshSliders[0].getProgress();
+        float minRate = refreshSliders[1].getProgress();
+        Handler mainHandler = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            Exception failure = null;
+            boolean shizukuGranted = ShizukuWrite.isGranted();
+            if (shizukuGranted) {
+                try {
+                    ShizukuWrite.setRefreshRates(this, peakRate, minRate);
+                } catch (Exception exception) {
+                    failure = exception;
+                }
             }
-        } catch (Exception exception) {
-            Toast.makeText(this,
-                    "root許可が必要だよ",
-                    Toast.LENGTH_LONG).show();
+            if (failure != null || !shizukuGranted) {
+                try {
+                    writeViaRoot(peakRate, minRate);
+                    failure = null;
+                } catch (Exception exception) {
+                    if (failure == null) {
+                        failure = exception;
+                    }
+                }
+            }
+            if (failure != null) {
+                mainHandler.post(() -> Toast.makeText(this,
+                        "書き込めなかったよ。rootかShizukuの許可を確認してね",
+                        Toast.LENGTH_LONG).show());
+            }
+        }).start();
+    }
+
+    /** root経由で上限と下限を書き込む。 */
+    private void writeViaRoot(float peakRate, float minRate)
+            throws Exception {
+        String command = String.format(Locale.US,
+                "settings put system peak_refresh_rate %s"
+                        + " && settings put system min_refresh_rate %s",
+                peakRate, minRate);
+        Process process = Runtime.getRuntime().exec(
+                new String[]{"su", "-c", command});
+        if (process.waitFor() != 0) {
+            throw new SecurityException("su settings failed");
         }
     }
 }

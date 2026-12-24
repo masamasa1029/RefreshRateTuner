@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Shizuku利用に必要な宣言。 -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <application android:label="リフレッシュレート" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.DeviceDefault.DayNight">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
@@ -7,5 +9,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- ShizukuからBinderを受け取るための窓口。
+             permissionは通常アプリから触れないようにするための指定。 -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="jp.masamasa1029.refreshratetuner.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <meta-data
+            android:name="moe.shizuku.client.V3_SUPPORT"
+            android:value="true" />
     </application>
 </manifest>
