@@ -92,7 +92,7 @@ jobs:
             fi
           fi
           {
-            echo "画面リフレッシュレートを設定するアプリ（root必須） ${tag_name} です。"
+            echo "画面リフレッシュレートを設定するアプリ（rootまたはShizukuが必要） ${tag_name} です。"
             echo
             echo "## 変更点"
             echo
